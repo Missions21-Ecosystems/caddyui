@@ -236,7 +236,7 @@ Caddy will poll `/healthz` every 15 seconds and mark the upstream down immediate
 | Page | What it does |
 |---|---|
 | **Dashboard** | Caddy connectivity, loaded apps, upstream status |
-| **Config** | Fetch and edit the raw JSON config; load it back into Caddy |
+| **Config** | Fetch and edit the raw JSON config; load it back into Caddy; see and trigger persistence |
 | **Routes** | View HTTP servers and routes; edit or delete routes in place |
 | **Reverse Proxy** | Live upstream table with request and failure counts |
 | **PKI / TLS** | View CA info and certificate chains |
@@ -255,6 +255,29 @@ The **Stop Server** button in the sidebar sends `POST /stop` to gracefully shut 
 | `UI_USERNAME` | `admin` | Basic auth username |
 | `UI_PASSWORD` | `changeme` | Basic auth password |
 | `BASE_PATH` | _(empty)_ | Browser-side path prefix when proxied under a sub-path (e.g. `/admin`) |
+| `PERSIST_PATH` | _(empty = off)_ | File to save Caddy's running JSON config to after every change (see below) |
+
+---
+
+## Persisting Config Across Restarts
+
+Everything CaddyUI does goes through Caddy's admin API, and those changes live **only in Caddy's memory**. When Caddy or the host restarts, Caddy reloads whatever its `--config` file says, and anything added through the UI is gone.
+
+Set `PERSIST_PATH` to fix this. After every successful **Load**, **Merge**, route **save** or route **delete**, CaddyUI fetches Caddy's full running config and writes it to that file as JSON:
+
+- The write is atomic (temp file + rename), and the file it replaces is kept as `<path>.prev`.
+- An empty config is never written, so a bad state can't become the boot config.
+- The **Config** page shows where changes are saved and when the last save happened, and its **Save to Disk** button saves the running config on demand. Use it once to seed the file, or to capture changes made outside CaddyUI.
+- If the save fails, the change still applies in Caddy and the message warns that it won't survive a restart.
+
+Then make Caddy boot from that file:
+
+- **Bundled Docker Compose:** already wired up. Both containers share `./conf`, and the `caddy` service boots from `conf/caddy.json` when it exists, otherwise from `conf/Caddyfile`.
+- **Caddy installed on the host (systemd):** mount the config **directory** into the CaddyUI container (`- /etc/caddy:/etc/caddy`), set `PERSIST_PATH=/etc/caddy/caddy.json`, and install [`deploy/caddy-persist.conf`](deploy/caddy-persist.conf) as a systemd drop-in. It boots from `caddy.json` when present, otherwise from the Caddyfile.
+
+> Once `caddy.json` exists it is the source of truth: Caddy no longer reads the Caddyfile. Make changes through CaddyUI (the Config Builder's **Merge** turns a Caddyfile snippet into routes), or delete `caddy.json` to go back to the Caddyfile.
+>
+> Mount the directory, not the single file: an atomic rename can't replace a bind-mounted file.
 
 ---
 

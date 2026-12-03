@@ -30,8 +30,9 @@ func (h *Handler) AdaptMergeAction(w http.ResponseWriter, r *http.Request) {
 				sse.PatchElementTempl(templates.Toast("Merge failed: "+err.Error(), "error"))
 			}
 		} else {
+			note, kind := h.persistRunning()
 			pushFn = func(sse *datastar.ServerSentEventGenerator) {
-				sse.PatchElementTempl(templates.Toast("Config merged successfully.", "success"))
+				sse.PatchElementTempl(templates.Toast("Config merged successfully."+note, kind))
 			}
 		}
 	}

@@ -1,6 +1,11 @@
 package templates
 
-templ ConfigPage(streamID string) {
+import (
+	"caddyui/internal/persist"
+	"time"
+)
+
+templ ConfigPage(streamID string, ps persist.Status) {
 	@Layout("Config Editor", "/config", streamID, "config") {
 		<div data-signals="{configjson: '', configpath: ''}">
 			<div class="toolbar">
@@ -27,8 +32,18 @@ templ ConfigPage(streamID string) {
 					>
 						Format JSON
 					</button>
+					if ps.Enabled {
+						<button
+							class="btn btn-secondary btn-sm"
+							title="Write Caddy's running config to the persist file now"
+							data-on:click={ "@post('" + bp(ctx) + "/api/config/persist')" }
+						>
+							Save to Disk
+						</button>
+					}
 				</div>
 			</div>
+			@PersistStatus(ps)
 			@Card("") {
 				<textarea
 					id="config-editor"
@@ -46,5 +61,24 @@ templ ConfigPage(streamID string) {
 templ ConfigStatus(message, kind string) {
 	<div id="config-status">
 		<div class={ "alert", "alert--" + kind }>{ message }</div>
+	</div>
+}
+
+// PersistStatus shows where config changes are saved, so it is obvious when
+// they will not survive a Caddy restart.
+templ PersistStatus(ps persist.Status) {
+	<div id="persist-status">
+		if !ps.Enabled {
+			<div class="alert alert--warn">
+				Persistence is off: changes made here live only in Caddy's memory and are lost when Caddy or the host restarts.
+				Set PERSIST_PATH and point Caddy's --config at that file.
+			</div>
+		} else if ps.LastError != "" {
+			<div class="alert alert--error">Last save to { ps.Path } failed: { ps.LastError }</div>
+		} else if ps.LastSaved.IsZero() {
+			<div class="alert alert--info">Changes are saved to { ps.Path }. Nothing saved since CaddyUI started.</div>
+		} else {
+			<div class="alert alert--info">Changes are saved to { ps.Path }. Last saved { ps.LastSaved.UTC().Format(time.RFC1123) }.</div>
+		}
 	</div>
 }

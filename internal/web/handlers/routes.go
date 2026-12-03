@@ -68,13 +68,17 @@ func (h *Handler) RouteDeleteAction(w http.ResponseWriter, r *http.Request) {
 	path := fmt.Sprintf("apps/http/servers/%s/routes/%d", signals.EditServer, idx)
 	deleteErr := h.caddy.DeleteConfig(path)
 
+	note, kind := "", "success"
+	if deleteErr == nil {
+		note, kind = h.persistRunning()
+	}
 	h.streams.Push(signals.StreamID, func(sse *datastar.ServerSentEventGenerator) {
 		if deleteErr != nil {
 			sse.PatchElementTempl(templates.Toast("Delete failed: "+deleteErr.Error(), "error"))
 		} else {
 			h.pushRoutes(sse)
 			sse.PatchElementTempl(templates.RouteEditorClosed())
-			sse.PatchElementTempl(templates.Toast("Route deleted.", "success"))
+			sse.PatchElementTempl(templates.Toast("Route deleted."+note, kind))
 		}
 	})
 	datastar.NewSSE(w, r)
@@ -109,13 +113,17 @@ func (h *Handler) RouteSaveAction(w http.ResponseWriter, r *http.Request) {
 	path := fmt.Sprintf("apps/http/servers/%s/routes/%d", signals.EditServer, idx)
 	saveErr := h.caddy.SetConfig(path, json.RawMessage(signals.RouteJSON))
 
+	note, kind := "", "success"
+	if saveErr == nil {
+		note, kind = h.persistRunning()
+	}
 	h.streams.Push(signals.StreamID, func(sse *datastar.ServerSentEventGenerator) {
 		if saveErr != nil {
 			sse.PatchElementTempl(templates.Toast("Save failed: "+saveErr.Error(), "error"))
 		} else {
 			h.pushRoutes(sse)
 			sse.PatchElementTempl(templates.RouteEditorClosed())
-			sse.PatchElementTempl(templates.Toast("Route saved.", "success"))
+			sse.PatchElementTempl(templates.Toast("Route saved."+note, kind))
 		}
 	})
 	datastar.NewSSE(w, r)

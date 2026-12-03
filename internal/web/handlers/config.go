@@ -6,12 +6,33 @@ import (
 	"caddyui/templates"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	datastar "github.com/starfederation/datastar-go/datastar"
 )
 
 func (h *Handler) ConfigPage(w http.ResponseWriter, r *http.Request) {
-	templates.ConfigPage(stream.NewID()).Render(r.Context(), w)
+	templates.ConfigPage(stream.NewID(), h.persist.Status()).Render(r.Context(), w)
+}
+
+// ConfigPersistAction writes the running config to disk on demand, e.g. to
+// capture changes made outside CaddyUI or to seed the file the first time.
+func (h *Handler) ConfigPersistAction(w http.ResponseWriter, r *http.Request) {
+	var signals struct {
+		StreamID string `json:"streamid"`
+	}
+	datastar.ReadSignals(r, &signals)
+
+	msg, kind := "Persistence is off. Set PERSIST_PATH to enable it.", "error"
+	if h.persist.Enabled() {
+		note, k := h.persistRunning()
+		msg, kind = strings.TrimSpace(note), k
+	}
+	h.streams.Push(signals.StreamID, func(sse *datastar.ServerSentEventGenerator) {
+		sse.PatchElementTempl(templates.ConfigStatus(msg, kind))
+		sse.PatchElementTempl(templates.PersistStatus(h.persist.Status()))
+	})
+	datastar.NewSSE(w, r)
 }
 
 func (h *Handler) ConfigGetAction(w http.ResponseWriter, r *http.Request) {
@@ -62,9 +83,11 @@ func (h *Handler) ConfigLoadAction(w http.ResponseWriter, r *http.Request) {
 				sse.PatchElementTempl(templates.ConfigStatus("Caddy rejected config: "+err.Error(), "error"))
 			}
 		} else {
+			note, kind := h.persistRunning()
 			pushFn = func(sse *datastar.ServerSentEventGenerator) {
-				sse.PatchElementTempl(templates.ConfigStatus("Config loaded successfully.", "success"))
+				sse.PatchElementTempl(templates.ConfigStatus("Config loaded successfully."+note, kind))
 				sse.PatchElementTempl(templates.ConnStatus(true))
+				sse.PatchElementTempl(templates.PersistStatus(h.persist.Status()))
 			}
 		}
 	}

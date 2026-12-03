@@ -10,6 +10,10 @@ services:
       - LISTEN_ADDR=:8080
       - UI_USERNAME=${UI_USERNAME:-admin}
       - UI_PASSWORD=${UI_PASSWORD:-changeme}
+      - PERSIST_PATH=/etc/caddy/caddy.json
+    volumes:
+      # Shared with the caddy service so UI changes are saved where Caddy boots from.
+      - ./conf:/etc/caddy
     restart: unless-stopped
     # join a custom network shared with your Caddy container:
     networks:
@@ -19,6 +23,13 @@ services:
 
   caddy:
     image: caddy:latest
+    # Boot from the config CaddyUI persisted, falling back to the Caddyfile.
+    command:
+      - sh
+      - -c
+      - |
+        if [ -s /etc/caddy/caddy.json ]; then exec caddy run --config /etc/caddy/caddy.json
+        else exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile; fi
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"

@@ -10,6 +10,10 @@
 # Generated templ files (rebuilt by `make generate` or `make build`)
 templates/*_templ.go
 
+# Config persisted by CaddyUI in the bundled setup (PERSIST_PATH)
+conf/caddy.json
+conf/caddy.json.prev
+
 # Docker volumes written to the project directory at runtime
 caddy_data/
 caddy_config/

@@ -4,6 +4,7 @@ import (
 	"caddyui/internal/auth"
 	"caddyui/internal/basepath"
 	"caddyui/internal/caddy"
+	"caddyui/internal/persist"
 	"caddyui/internal/web/handlers"
 	"embed"
 	"fmt"
@@ -17,7 +18,7 @@ import (
 //go:embed static
 var staticFiles embed.FS
 
-func NewRouter(caddyClient *caddy.Client, username, password, bp string) http.Handler {
+func NewRouter(caddyClient *caddy.Client, store *persist.Store, username, password, bp string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -27,7 +28,7 @@ func NewRouter(caddyClient *caddy.Client, username, password, bp string) http.Ha
 		})
 	})
 
-	h := handlers.New(caddyClient)
+	h := handlers.New(caddyClient, store)
 
 	// /logout must be outside Basic Auth so the browser sees the 401 and
 	// clears its cached credentials, re-prompting on the next navigation.
@@ -56,6 +57,7 @@ func NewRouter(caddyClient *caddy.Client, username, password, bp string) http.Ha
 		// Short-lived action endpoints — push results to the page stream
 		r.Post("/api/config/get", h.ConfigGetAction)
 		r.Post("/api/config/load", h.ConfigLoadAction)
+		r.Post("/api/config/persist", h.ConfigPersistAction)
 		r.Post("/api/dashboard/refresh", h.DashboardRefreshAction)
 		r.Post("/api/adapt", h.AdaptAction)
 		r.Post("/api/adapt/merge", h.AdaptMergeAction)
